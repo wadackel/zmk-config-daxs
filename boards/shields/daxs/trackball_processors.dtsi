@@ -8,8 +8,8 @@
   //
   // `tb_pointer` owns the sensor orientation. The processor inverts by the axis
   // an event had before the swap, so `xy-swap; x-invert;` is what
-  // `zip_xy_transform (XY_SWAP | Y_INVERT)` used to do. It runs first in the
-  // Scroll chain too, so its scale also multiplies scrolling.
+  // `zip_xy_transform (XY_SWAP | Y_INVERT)` used to do. It runs before
+  // `tb_scroll`, so its scale also multiplies scrolling.
   tb_pointer: tb_pointer {
     compatible = "dax,input-processor-pointer";
     display-name = "Pointer";
@@ -21,12 +21,16 @@
     #input-processor-cells = <0>;
   };
 
-  // Replaces `zip_scroll_transform (Y_INVERT)` + `zip_scroll_scaler 1 64` on the Scroll layer.
+  // Turns movement into scrolling while one of its layers is active, so a settings app chooses the
+  // scroll layer through `layers`. A layer override of the listener would fix it at build time.
+  // It runs after `tb_pointer` on every report and passes them through on any other layer.
   tb_scroll: tb_scroll {
     compatible = "dax,input-processor-pointer";
     display-name = "Scroll";
-    x-codes = <INPUT_REL_HWHEEL>;
-    y-codes = <INPUT_REL_WHEEL>;
+    x-codes = <INPUT_REL_X>;
+    y-codes = <INPUT_REL_Y>;
+    xy-to-scroll;
+    active-layers = <(1 << 6)>;  // The Scroll layer, 7th in keymap order
     y-invert;
     scale-divisor = <64>;
     track-remainders;
