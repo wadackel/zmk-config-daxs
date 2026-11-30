@@ -36,4 +36,24 @@
     track-remainders;
     #input-processor-cells = <0>;
   };
+
+  // Free mode slots: a settings app creates a mode by naming one, and a key calls it with
+  // &dax_mode_hold or &dax_mode_toggle. Until then it is off unless called, at x1, with no
+  // direction change, so an unnamed slot changes nothing. They sit after `tb_scroll` and take both
+  // axes of the pointer and of the wheel, so a mode slows scrolling as well.
+#define DAX_MODE_SLOT(name)                                                                        \
+  name: name {                                                                                     \
+    compatible = "dax,input-processor-pointer";                                                    \
+    x-codes = <INPUT_REL_X INPUT_REL_HWHEEL>;                                                      \
+    y-codes = <INPUT_REL_Y INPUT_REL_WHEEL>;                                                       \
+    called-only;                                                                                   \
+    track-remainders;                                                                              \
+    #input-processor-cells = <0>;                                                                  \
+  };
+  DAX_MODE_SLOT(tb_mode_0)
+  DAX_MODE_SLOT(tb_mode_1)
+  DAX_MODE_SLOT(tb_mode_2)
+  DAX_MODE_SLOT(tb_mode_3)
+  DAX_MODE_SLOT(tb_mode_4)
+  DAX_MODE_SLOT(tb_mode_5)
 };
