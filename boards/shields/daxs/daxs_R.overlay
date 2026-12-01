@@ -24,19 +24,26 @@
     device = <&trackball>;
     // `tb_scroll` turns movement into scrolling on the layers it is set to, so the scroll layer is
     // a runtime setting. The gesture processor picks its profile by layer and stops the pointer by
-    // zeroing the movement, so it needs no override of its own.
-    input-processors = <&tb_pointer>, <&tb_scroll>, <&dax_gestures>;
+    // zeroing the movement, so it needs no override of its own. It sits before the mode slots, so
+    // a gesture drawn while a mode slows the pointer keeps its usual size. Every mode that is on
+    // applies, in this order, so their speeds multiply.
+    input-processors
+      = <&tb_pointer>, <&tb_scroll>, <&dax_gestures>
+      , <&tb_mode_0>, <&tb_mode_1>, <&tb_mode_2>, <&tb_mode_3>, <&tb_mode_4>, <&tb_mode_5>
+      ;
 
     // The Android layer is permanently active while its BLE profile is selected. Overrides run
     // before the base chain, so a `process-next` override could not flip the wheel `tb_scroll`
-    // makes there: this one is the whole chain, with the flip after `tb_scroll`.
+    // makes there: this one is the whole chain, with the flip after `tb_scroll` and the modes, so
+    // scrolling from any mode is flipped too.
     android_override {
       layers = <1>;  // ANDROID layer
       input-processors
         = <&tb_pointer>
         , <&tb_scroll>
-        , <&zip_scroll_transform (INPUT_TRANSFORM_Y_INVERT)>
         , <&dax_gestures>
+        , <&tb_mode_0>, <&tb_mode_1>, <&tb_mode_2>, <&tb_mode_3>, <&tb_mode_4>, <&tb_mode_5>
+        , <&zip_scroll_transform (INPUT_TRANSFORM_Y_INVERT)>
         ;
     };
   };
