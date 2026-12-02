@@ -93,7 +93,7 @@ R に SPI0 + MOTION 割り込みで接続する。ドライバーは生の `INPU
 
 - **base chain**: `<&tb_pointer>, <&tb_scroll>, <&dax_gestures>`
   - `tb_pointer` が向きの補正と倍率を担う（`trackball_processors.dtsi`）。既定の `xy-swap; x-invert;` は dax6 の値で、daxs のセンサーの向きに合うかは実機で未確認。daxial の Trackball 画面で直せる。`tb_scroll` より前にいるので、その倍率はスクロールにも掛かる
-  - `tb_scroll` は自分の `layers`（既定は Scroll レイヤー = 7 番目、`1 << 6`）のどれかが有効な間だけ X/Y をスクロールに変え、向きの反転と粗さ（既定 1/64）を掛ける。**スクロールするレイヤーは daxial の Trackball 画面（Scroll の Layers）で実行時に変えられる**
+  - `tb_scroll` は自分の `layers`（既定は Scroll レイヤー = id 6、`1 << 6`）のどれかが有効な間だけ X/Y をスクロールに変え、向きの反転と粗さ（既定 1/64）を掛ける。**スクロールするレイヤーは daxial の Trackball 画面（Scroll の Layers）で実行時に変えられる**
   - `dax_gestures` がマウスジェスチャーを判定する（`config/gestures.dtsi`）
 - **android_override**（Android レイヤー = 1、`process-next` なし）: base chain と同じ処理に、`tb_scroll` が出した WHEEL の反転を足したもの
   - override は base chain より先に走るので、`process-next` で base に渡す形では反転が `tb_scroll` より前になり効かない。そのためチェーン全体を持つ
@@ -117,7 +117,7 @@ R に SPI0 + MOTION 割り込みで接続する。ドライバーは生の `INPU
 
 | 番号 | 名前 | 説明 |
 |---|---|---|
-| 0 | default_layer | デフォルト |
+| 0 | Base | デフォルト |
 | 1 | Android | BLE プロファイル 3 を選んでいる間、常時アクティブになる上書きレイヤー |
 | 2 | Symbol | 記号 |
 | 3 | Num | 数字 |
@@ -127,8 +127,20 @@ R に SPI0 + MOTION 割り込みで接続する。ドライバーは生の `INPU
 | 7 | Device | BLE 設定、bootloader |
 | 8 | MacGesture | macOS 用ジェスチャーの目印（Mouse レイヤーから保持） |
 | 9 | Gesture | 通常のジェスチャーの目印（Mouse レイヤーから保持） |
+| 10 | reserved_10 | 予約。daxial の「+ New layer」で使う（全キー・エンコーダーとも透過） |
+| 11 | reserved_11 | 予約。daxial の「+ New layer」で使う（全キー・エンコーダーとも透過） |
+| 12 | reserved_12 | 予約。daxial の「+ New layer」で使う（全キー・エンコーダーとも透過） |
+| 13 | reserved_13 | 予約。daxial の「+ New layer」で使う（全キー・エンコーダーとも透過） |
+| 14 | reserved_14 | 予約。daxial の「+ New layer」で使う（全キー・エンコーダーとも透過） |
+| 15 | reserved_15 | 予約。daxial の「+ New layer」で使う（全キー・エンコーダーとも透過） |
 
-**daxial はレイヤーの追加、削除、並べ替えができない。** 枚数と順序は `daxs.keymap` で決まる。レイヤー番号は次の場所に直書きされているので、並べ替えるときは全部直す:
+番号は layer id。名前は `display-name`。daxial でレイヤーを追加・削除・並べ替え・複製でき、そのときは予約レイヤーが使われる（Save まで RAM）。
+
+- **keymap にレイヤーを足すときは、`reserved_*` より前に置いて予約を 1 つ消す。** ZMK は有効なレイヤーから順に id を振るので、予約レイヤーより後ろに置いたレイヤーは id がずれる。合計は 16 枚のまま（レイヤー 1 枚はキーごとに binding 1 つ分の RAM と flash を使う）
+- **レイヤーは id で数える。** combo の `layers`、ポインターモードの `active-layers`、ジェスチャーの `layers` / `require-layers`、マウスレイヤーはどれも layer id（keymap に書いた順の番号）を指す。daxial でレイヤーを並べ替えても、設定は同じレイヤーについていく
+- **全レイヤーに `display-name` を付ける。** 名前のないレイヤーを daxial は位置で「Layer N」と表示するので、並べ替えや削除で別のレイヤーの表示名が変わってしまう
+
+keymap の中でレイヤーの順序を変えると id が変わる。レイヤー番号は次の場所に直書きされているので、keymap で並べ替えるときは全部直す:
 
 - `daxs_R.overlay` の `layers = <6>`（Scroll）と `layers = <1>`（Android）
 - `daxs_R.conf` の `CONFIG_ZMK_OS_LAYER_PROFILE_3=1`
