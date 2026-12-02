@@ -24,18 +24,21 @@
     device = <&trackball>;
     // `tb_scroll` turns movement into scrolling on the layers it is set to, so the scroll layer is
     // a runtime setting. The gesture processor picks its profile by layer and stops the pointer by
-    // zeroing the movement, so it needs no override of its own. It sits before the mode slots, so
-    // a gesture drawn while a mode slows the pointer keeps its usual size. Every mode that is on
-    // applies, in this order, so their speeds multiply.
+    // zeroing the movement, so it needs no override of its own. It sees the sensor's counts before
+    // `tb_speed` and counts a stroke at its `stroke-cpi`, so a gesture keeps its size on the ball
+    // whatever the speed curves. Every mode that is on applies its direction settings, in this
+    // order; `tb_speed` comes last and sets the speed from the curves of the modes that are on, or
+    // the base curves.
     input-processors
       = <&tb_pointer>, <&tb_scroll>, <&dax_gestures>
       , <&tb_mode_0>, <&tb_mode_1>, <&tb_mode_2>, <&tb_mode_3>, <&tb_mode_4>, <&tb_mode_5>
+      , <&tb_speed>
       ;
 
     // The Android layer is permanently active while its BLE profile is selected. Overrides run
     // before the base chain, so a `process-next` override could not flip the wheel `tb_scroll`
-    // makes there: this one is the whole chain, with the flip after `tb_scroll` and the modes, so
-    // scrolling from any mode is flipped too.
+    // makes there: this one is the whole chain, with the flip after `tb_scroll`, the modes and
+    // `tb_speed`, so scrolling from any mode is flipped too.
     android_override {
       layers = <1>;  // ANDROID layer
       input-processors
@@ -43,6 +46,7 @@
         , <&tb_scroll>
         , <&dax_gestures>
         , <&tb_mode_0>, <&tb_mode_1>, <&tb_mode_2>, <&tb_mode_3>, <&tb_mode_4>, <&tb_mode_5>
+        , <&tb_speed>
         , <&zip_scroll_transform (INPUT_TRANSFORM_Y_INVERT)>
         ;
     };
@@ -82,6 +86,10 @@
     reg = <0>;
     spi-max-frequency = <2000000>;
     irq-gpios = <&gpio0 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;  // P0.02 (D0/MOTION)
-    res-cpi = <1800>;
+    res-cpi = <1800>;  // Until `tb_speed` sets the resolution its curves need, at boot
   };
+};
+
+&tb_speed {
+  sensor = <&trackball>;
 };

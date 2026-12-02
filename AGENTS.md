@@ -39,7 +39,7 @@ PR、main への push、手動実行のたびに GitHub Actions（`.github/workf
 - `config/` - キーマップ（`daxs.keymap`）、ジェスチャーの既定値（`gestures.dtsi`）、`west.yml`
 - `module/` - 空の CMakeLists.txt / Kconfig。west が Zephyr を `./zephyr` に取得するため、明示しないとこの repo の Zephyr モジュール定義（`zephyr/module.yml`）が Zephyr 本体の `zephyr/CMakeLists.txt` を拾ってしまう
 - `.gitignore` の `zephyr/*` と `!zephyr/module.yml` は組で必要
-- dax 系で共有する自作モジュール（マウスジェスチャー、OS レイヤー、トラックボールの CPI 設定、実行時 combo）は [`wadackel/zmk-dax-modules`](https://github.com/wadackel/zmk-dax-modules) にあり、`config/west.yml` から SHA で参照する
+- dax 系で共有する自作モジュール（マウスジェスチャー、OS レイヤー、ポインターの速さのカーブ、実行時 combo）は [`wadackel/zmk-dax-modules`](https://github.com/wadackel/zmk-dax-modules) にあり、`config/west.yml` から SHA で参照する
 
 ## ハードウェア仕様
 
@@ -89,16 +89,18 @@ L に Alps EC12E が 1 個。`steps = <80>`、`triggers-per-rotation = <40>` は
 
 ### PAW3222 トラックボール
 
-R に SPI0 + MOTION 割り込みで接続する。ドライバーは生の `INPUT_REL_X` / `INPUT_REL_Y` を出すだけで、向きや倍率は input-processor のチェーンで決める（`daxs_R.overlay` の `trackball_listener`）。
+R に SPI0 + MOTION 割り込みで接続する。ドライバーは生の `INPUT_REL_X` / `INPUT_REL_Y` を出すだけで、向きと速さは input-processor のチェーンで決める（`daxs_R.overlay` の `trackball_listener`）。
 
-- **base chain**: `<&tb_pointer>, <&tb_scroll>, <&dax_gestures>`
-  - `tb_pointer` が向きの補正と倍率を担う（`trackball_processors.dtsi`）。既定の `xy-swap; x-invert;` は dax6 の値で、daxs のセンサーの向きに合うかは実機で未確認。daxial の Trackball 画面で直せる。`tb_scroll` より前にいるので、その倍率はスクロールにも掛かる
-  - `tb_scroll` は自分の `layers`（既定は Scroll レイヤー = id 6、`1 << 6`）のどれかが有効な間だけ X/Y をスクロールに変え、向きの反転と粗さ（既定 1/64）を掛ける。**スクロールするレイヤーは daxial の Trackball 画面（Scroll の Layers）で実行時に変えられる**
-  - `dax_gestures` がマウスジェスチャーを判定する（`config/gestures.dtsi`）
+- **base chain**: `<&tb_pointer>, <&tb_scroll>, <&dax_gestures>`、モードの空きスロット `tb_mode_0`〜`tb_mode_5`、最後に `<&tb_speed>`
+  - `tb_pointer` が向きの補正を担う（`trackball_processors.dtsi`）。既定の `xy-swap; x-invert;` は dax6 の値で、daxs のセンサーの向きに合うかは実機で未確認。daxial の Trackball 画面で直せる
+  - `tb_scroll` は自分の `layers`（既定は Scroll レイヤー = id 6、`1 << 6`）のどれかが有効な間だけ X/Y をスクロールに変え、向きを反転する。**スクロールするレイヤーは daxial の Trackball 画面（Scroll の Layers）で実行時に変えられる**
+  - `dax_gestures` がマウスジェスチャーを判定する（`config/gestures.dtsi`）。`stroke-size` は `stroke-cpi`（1800）での長さで、センサーの解像度に合わせて換算されるので、速さのカーブを変えてもボール上のジェスチャーの大きさは変わらない
+  - `tb_speed`（`dax,input-processor-speed`）が速さを決める。ボールの速さ（直近 60 ms）からカーブで、ポインターは CPI、スクロールは 1 インチあたりの刻み数を出す。オンのモードが自分のカーブを持てばそれを、なければベースのカーブを使う。カーブはどれも daxial の Trackball 画面で変えられる（wadackel/daxial#193 の対応以降。Save まで RAM）。チェーンの最後に置く
+  - ベースのカーブの既定値は、以前の固定値と同じ平らなカーブ: ポインターは 1800 CPI、スクロールは 28.1 steps/inch（1800 / 64、以前の `tb_scroll` の 1/64）
 - **android_override**（Android レイヤー = 1、`process-next` なし）: base chain と同じ処理に、`tb_scroll` が出した WHEEL の反転を足したもの
   - override は base chain より先に走るので、`process-next` で base に渡す形では反転が `tb_scroll` より前になり効かない。そのためチェーン全体を持つ
   - スクロールのレイヤーを listener の override（`layers` はビルド時に固定）で持たないのは、実行時に変えられるようにするため（dax6 の ADR-0016 と同じ）
-- CPI は `res-cpi`（既定 1800）。範囲は 608〜4826
+- センサーの解像度は `tb_speed` が決める: すべてのポインターのカーブの最高点以上で、センサーが取れる最低の値（608〜4826 の 38 刻み）。既定の 1800 では 1824 で読み、1800 に縮める（以前は `res-cpi = <1800>` をドライバーが 38 刻みに切り下げた 1786 で読んでいた）。`res-cpi` は起動して `tb_speed` が設定するまでの値
 
 エンコーダーのスクロールは `trackball_listener` ではなく `&msc_input_listener`（`daxs.keymap` の `android_encoder_override`）を通る。
 
@@ -165,7 +167,7 @@ S は `&ctrl_s`（mod-morph）で、Ctrl を押している間はマクロのス
 |---|---|
 | Keymap（キー割当、レイヤー名） | ZMK Studio の RPC |
 | Encoders | `zmk-dax-modules`（`dax_encoder`、値は `dax_settings` 経由） |
-| Trackball | `zmk-dax-modules`（向きと倍率は `dax_pointer`、CPI は `dax_trackball`。値はどちらも `dax_settings` 経由） |
+| Trackball | `zmk-dax-modules`（向き、モード、速さのカーブは `dax_pointer`。値は `dax_settings` 経由） |
 | Gestures | `zmk-dax-modules`（`dax_gesture`） |
 | Combos | `zmk-dax-modules`（`dax_combo`） |
 | Macros | `zmk-dax-modules`（`dax_macro`） |
@@ -185,6 +187,7 @@ daxial から変えられず、この repo に書くもの:
 - **`sensor-bindings` を `dax_enc_*`（`dax,behavior-encoder`）以外の behavior にしたレイヤーは、Encoders 画面から編集できない**
 - **エンコーダーの割当も Save まで RAM にある。** Discard で戻る。スロットは layer id で数える（並べ替えても割当はその層についていく）
 - cormoran の `zmk-behavior-runtime-sensor-rotate` で保存した割当は引き継いでいない。flash に残るが読まれない
+- 速さのカーブより前に保存した CPI（`dax_trackball` の `cpi`）とモードの倍率（`scale_mul` / `scale_div`）は引き継いでいない。flash に残るが読まれない（起動ごとに警告ログが出る）
 - **マクロのスロットは固定。** 既定値は `slot` で置き場所が決まり、`&esc_lang2_with_layer 4 0` の `0` は `esc_lang2` の `slot`。Macros 画面で名前を変えてもスロットは変わらない。既定値を足すときは空いている番号を `slot` に書く
 - **マクロの作成・名前の変更・削除も Save まで RAM にある。** Discard で戻り、保存したことのない既定値も devicetree の内容に戻る。既定値のマクロは削除できず、reset で devicetree の内容に戻す。既定値は起動時に書き込まれず、Studio の通知も出さない
 - combo は `runtime_combo_defaults`（`dax,runtime-combo-defaults`）に、マクロは `runtime_macro_defaults`（`dax,runtime-macro-defaults`）に書く。`zmk,combos` と `zmk,behavior-macro` のノードは置かない
@@ -202,6 +205,6 @@ daxial から変えられず、この repo に書くもの:
 
 - 全キーが上の位置番号どおりに反応すること（特に R の内側 2 キーと親指）
 - エンコーダーの `steps` / `triggers-per-rotation` が EC12E に合うこと
-- トラックボールの向きと CPI
+- トラックボールの向きと速さ（既定のカーブで以前と同じ手触りか、センサーが 1824 CPI になるか）
 - スリープまわり（IDLE 中の接続間隔の切り替え、左手側が右手側に合わせて寝ること）
 - daxial の各画面が出ること（daxial の repo の `pnpm identify` と `pnpm test:device` で確かめられる。proto の一致は `pnpm check:proto <この repo>`）

@@ -8,8 +8,7 @@
   //
   // `tb_pointer` owns the sensor orientation. The processor inverts by the axis
   // an event had before the swap, so `xy-swap; x-invert;` is what
-  // `zip_xy_transform (XY_SWAP | Y_INVERT)` used to do. It runs before
-  // `tb_scroll`, so its scale also multiplies scrolling.
+  // `zip_xy_transform (XY_SWAP | Y_INVERT)` used to do.
   tb_pointer: tb_pointer {
     compatible = "dax,input-processor-pointer";
     display-name = "Pointer";
@@ -32,15 +31,15 @@
     xy-to-scroll;
     active-layers = <(1 << 6)>;  // The Scroll layer, by its layer id
     y-invert;
-    scale-divisor = <64>;
     track-remainders;
     #input-processor-cells = <0>;
   };
 
   // Free mode slots: a settings app creates a mode by naming one, and a key calls it with
-  // &dax_mode_hold or &dax_mode_toggle. Until then it is off unless called, at x1, with no
-  // direction change, so an unnamed slot changes nothing. They sit after `tb_scroll` and take both
-  // axes of the pointer and of the wheel, so a mode slows scrolling as well.
+  // &dax_mode_hold or &dax_mode_toggle. Until then it is off unless called, with no direction
+  // change and no curve of its own, so an unnamed slot changes nothing. They sit after `tb_scroll`
+  // and take both axes of the pointer and of the wheel, so a mode turns scrolling as well. A mode's
+  // speed is its own curves, which `tb_speed` applies.
 #define DAX_MODE_SLOT(name)                                                                        \
   name: name {                                                                                     \
     compatible = "dax,input-processor-pointer";                                                    \
@@ -56,4 +55,16 @@
   DAX_MODE_SLOT(tb_mode_3)
   DAX_MODE_SLOT(tb_mode_4)
   DAX_MODE_SLOT(tb_mode_5)
+
+  // How fast the pointer and scrolling go, from how fast the ball rolls: the base curves, or the
+  // curves of a mode that is on. It is last in every chain of the listener, after every mode. The
+  // defaults are flat at what the fixed settings gave: 1800 CPI, and 28.1 scroll steps per inch
+  // (1800 / 64, in tenths). The sensor is set to the lowest resolution at or above the highest
+  // point of every pointer curve; `sensor` is in daxs_R.overlay, next to the sensor.
+  tb_speed: tb_speed {
+    compatible = "dax,input-processor-speed";
+    pointer-curve = <0 1800>;
+    scroll-curve = <0 281>;
+    #input-processor-cells = <0>;
+  };
 };
