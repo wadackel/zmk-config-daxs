@@ -23,6 +23,6 @@ manifest:
       revision: e6b467792a1dabef8cfa5c9fd26bfefc9c16662b  # main as of 2026-07-09
     - name: zmk-dax-modules
       remote: wadackel
-      revision: 6a3378475df4bea201f4660027d7eb7b28cdcd96  # main as of 2026-12-01
+      revision: 75156580419b0824ab7ad4abfe205f4643b30be0  # main as of 2026-12-02
   self:
     path: config
