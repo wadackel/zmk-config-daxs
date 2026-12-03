@@ -39,7 +39,7 @@ PR、main への push、手動実行のたびに GitHub Actions（`.github/workf
 - `config/` - キーマップ（`daxs.keymap`）、ジェスチャーの既定値（`gestures.dtsi`）、`west.yml`
 - `module/` - 空の CMakeLists.txt / Kconfig。west が Zephyr を `./zephyr` に取得するため、明示しないとこの repo の Zephyr モジュール定義（`zephyr/module.yml`）が Zephyr 本体の `zephyr/CMakeLists.txt` を拾ってしまう
 - `.gitignore` の `zephyr/*` と `!zephyr/module.yml` は組で必要
-- dax 系で共有する自作モジュール（マウスジェスチャー、OS レイヤー、トラックボールの CPI 設定、実行時 combo）は [`wadackel/zmk-dax-modules`](https://github.com/wadackel/zmk-dax-modules) にあり、`config/west.yml` から SHA で参照する
+- dax 系で共有する自作モジュール（マウスジェスチャー、OS レイヤー、トラックボールの CPI とポインターモード（向き、倍率、加速）、実行時 combo）は [`wadackel/zmk-dax-modules`](https://github.com/wadackel/zmk-dax-modules) にあり、`config/west.yml` から SHA で参照する
 
 ## ハードウェア仕様
 
@@ -91,13 +91,15 @@ L に Alps EC12E が 1 個。`steps = <80>`、`triggers-per-rotation = <40>` は
 
 R に SPI0 + MOTION 割り込みで接続する。ドライバーは生の `INPUT_REL_X` / `INPUT_REL_Y` を出すだけで、向きや倍率は input-processor のチェーンで決める（`daxs_R.overlay` の `trackball_listener`）。
 
-- **base chain**: `<&tb_pointer>, <&tb_scroll>, <&dax_gestures>`
+- **base chain**: `<&tb_pointer>, <&tb_scroll>, <&dax_gestures>, <&tb_mode_0>` 〜 `<&tb_mode_5>`
   - `tb_pointer` が向きの補正と倍率を担う（`trackball_processors.dtsi`）。既定の `xy-swap; x-invert;` は dax6 の値で、daxs のセンサーの向きに合うかは実機で未確認。daxial の Trackball 画面で直せる。`tb_scroll` より前にいるので、その倍率はスクロールにも掛かる
   - `tb_scroll` は自分の `layers`（既定は Scroll レイヤー = id 6、`1 << 6`）のどれかが有効な間だけ X/Y をスクロールに変え、向きの反転と粗さ（既定 1/64）を掛ける。**スクロールするレイヤーは daxial の Trackball 画面（Scroll の Layers）で実行時に変えられる**
   - `dax_gestures` がマウスジェスチャーを判定する（`config/gestures.dtsi`）
+  - `tb_mode_0` 〜 `tb_mode_5` はポインターモードの空きスロット。daxial で名前を付けるとモードになり、キーから `&dax_mode_hold` / `&dax_mode_toggle` で呼ぶ。名前がない間は呼ばれても何も変えない
 - **android_override**（Android レイヤー = 1、`process-next` なし）: base chain と同じ処理に、`tb_scroll` が出した WHEEL の反転を足したもの
   - override は base chain より先に走るので、`process-next` で base に渡す形では反転が `tb_scroll` より前になり効かない。そのためチェーン全体を持つ
   - スクロールのレイヤーを listener の override（`layers` はビルド時に固定）で持たないのは、実行時に変えられるようにするため（dax6 の ADR-0016 と同じ）
+- `trackball_processors.dtsi` のポインターモード（`tb_pointer`、`tb_scroll`、空きスロット）はどれも加速を持つ（`accel-min` / `accel-max` / `accel-speed` / `accel-curve`）。既定は `accel-min` と `accel-max` がともに 100 で切。devicetree には書かず、daxial の Trackball 画面でモードごとに入れる
 - CPI は `res-cpi`（既定 1800）。範囲は 608〜4826
 
 エンコーダーのスクロールは `trackball_listener` ではなく `&msc_input_listener`（`daxs.keymap` の `android_encoder_override`）を通る。
@@ -165,7 +167,7 @@ S は `&ctrl_s`（mod-morph）で、Ctrl を押している間はマクロのス
 |---|---|
 | Keymap（キー割当、レイヤー名） | ZMK Studio の RPC |
 | Encoders | `zmk-dax-modules`（`dax_encoder`、値は `dax_settings` 経由） |
-| Trackball | `zmk-dax-modules`（向きと倍率は `dax_pointer`、CPI は `dax_trackball`。値はどちらも `dax_settings` 経由） |
+| Trackball | `zmk-dax-modules`（向き、倍率、加速は `dax_pointer`、CPI は `dax_trackball`。値はどちらも `dax_settings` 経由） |
 | Gestures | `zmk-dax-modules`（`dax_gesture`） |
 | Combos | `zmk-dax-modules`（`dax_combo`） |
 | Macros | `zmk-dax-modules`（`dax_macro`） |
