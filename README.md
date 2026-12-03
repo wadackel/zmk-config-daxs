@@ -59,6 +59,6 @@ Pinned by commit in `config/west.yml`, at the same revisions as
 | Module | Role |
 |---|---|
 | `cormoran/zmk` (`main+custom-studio-protocol`) | ZMK with custom Studio RPC |
-| `wadackel/zmk-dax-modules` | Mouse gestures, the per-profile OS layer, trackball direction and speed curves, encoder bindings, combos and macros editable at runtime |
+| `wadackel/zmk-dax-modules` | Mouse gestures, the per-profile OS layer, trackball CPI, direction and speed, encoder bindings, combos and macros editable at runtime |
 | `zmk-driver-paw3222` | Trackball sensor driver |
 | `zmk-rgbled-widget` | Status LED |
