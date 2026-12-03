@@ -13,7 +13,6 @@
         compatible = "dax,input-processor-gesture";
         #input-processor-cells = <0>;
         stroke-size = <300>;
-        stroke-cpi = <1800>;  // The base pointer curve's default, which stroke-size was tuned at
         eager;
         idle-timeout-ms = <150>;
         gesture-cooldown-ms = <200>;
